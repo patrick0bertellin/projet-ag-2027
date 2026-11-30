@@ -502,3 +502,36 @@ def test_suivi_sondage_et_presence_reserve_au_chef(connexion, stockage_cnosf):
     assert presents == {"AVIRON", "BASKET BALL"}
     page = client.get("/adherents/").get_data(as_text=True)
     assert "Voix présentes (comités à jour) : <strong>16</strong>" in page  # 7 + 9
+
+
+# ------------------------------------------------------------------ fédération déduite du nom
+def test_proposer_federation_d_apres_le_nom(connexion, stockage_cnosf):
+    client = connexion("chef")
+    assert client.get("/adherents/proposer-federation?nom=DANSE").get_json()["categorie"] == "2"
+    trouvee = client.get("/adherents/proposer-federation?nom=Comité départemental de danse des Yvelines").get_json()
+    assert trouvee["discipline"] == "Danse"
+    assert client.get("/adherents/proposer-federation?nom=COMITE INCONNU XYZ").get_json() == {}
+
+
+def test_nouvel_adherent_sans_federation_ni_categorie(connexion, stockage_cnosf):
+    reponse = connexion("chef").post("/adherents/nouveau", data={"nom": "DANSE", "licencies": "2624", "actif": "oui"},
+                                     follow_redirects=True)
+    assert "déduite du nom" in reponse.get_data(as_text=True)
+    comite = next(c for c in stockage_cnosf.lire("Comites") if c["nom"] == "DANSE")
+    assert comite["federation"] == "Danse"
+
+
+def test_choix_manuel_de_categorie_respecte(connexion, stockage_cnosf):
+    connexion("chef").post("/adherents/nouveau", data={"nom": "DANSE", "categorie": "4", "actif": "oui"})
+    comite = next(c for c in stockage_cnosf.lire("Comites") if c["nom"] == "DANSE")
+    assert comite["federation"] == "" and comite["categorie"] == "4"
+
+
+def test_nom_non_reconnu_demande_la_categorie(connexion, stockage_cnosf):
+    page = connexion("chef").post("/adherents/nouveau", data={"nom": "COMITE INCONNU XYZ", "actif": "oui"})
+    assert "choisir la catégorie" in page.get_data(as_text=True)
+
+
+def test_formulaire_propose_la_federation(connexion, stockage_cnosf):
+    page = connexion("chef").get("/adherents/nouveau").get_data(as_text=True)
+    assert "proposer-federation" in page and 'data-categorie="2"' in page

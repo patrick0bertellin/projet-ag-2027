@@ -16,25 +16,26 @@
   <fieldset {{ 'disabled' if not peut_gerer }}>
   <h2>Organisme</h2>
   <div class="champs">
-    <label>Nom de l'organisme <input type="text" name="nom" value="{{ valeurs.nom }}" required></label>
+    <label>Nom de l'organisme <input type="text" name="nom" value="{{ valeurs.nom }}" required autocomplete="off"></label>
     <label>Fédération CNOSF
       <select name="federation">
         <option value="">— aucune (catégorie saisie à la main) —</option>
         {% for numero, libelle in categories.items() %}
           <optgroup label="{{ numero }} – {{ libelle }}">
           {% for f in federations if f.categorie | int == numero %}
-            <option value="{{ f.discipline }}" {{ 'selected' if valeurs.federation == f.discipline }}>{{ f.discipline }}</option>
+            <option value="{{ f.discipline }}" data-categorie="{{ f.categorie }}" {{ 'selected' if valeurs.federation == f.discipline }}>{{ f.discipline }}</option>
           {% endfor %}
           </optgroup>
         {% endfor %}
       </select>
     </label>
-    <label>Catégorie (si aucune fédération)
+    <label>Catégorie (déduite de la fédération)
       <select name="categorie"><option value="">—</option>
         {% for numero, libelle in categories.items() %}<option value="{{ numero }}" {{ 'selected' if valeurs.categorie | string == numero | string }}>{{ numero }} – {{ libelle }}</option>{% endfor %}
       </select>
     </label>
   </div>
+  {% if peut_gerer %}<p class="discret" id="aide-federation" aria-live="polite">La fédération et la catégorie sont proposées d'après le nom de l'organisme ; elles restent modifiables.</p>{% endif %}
   <div class="champs">
     <label>Nombre de licences <input type="text" inputmode="numeric" name="licencies" value="{{ valeurs.licencies }}"></label>
     <label>Nombre de clubs <input type="text" inputmode="numeric" name="clubs" value="{{ valeurs.clubs }}"></label>
@@ -68,5 +69,69 @@
     <tbody>{% for h in historique %}<tr><td>{{ h.horodatage }}</td><td>{{ h.utilisateur }}</td><td>{{ h.champ }}</td><td>{{ h.ancienne }}</td><td>{{ h.nouvelle }}</td></tr>{% endfor %}</tbody>
   </table>
 </section>
+{% endif %}
+{% if peut_gerer %}
+<script>
+/* Fédération et catégorie proposées d'après le nom de l'organisme (référentiel CNOSF).
+   Un choix fait à la main n'est jamais remplacé. */
+(function () {
+  const nom = document.querySelector('input[name="nom"]');
+  const federation = document.querySelector('select[name="federation"]');
+  const categorie = document.querySelector('select[name="categorie"]');
+  const aide = document.getElementById('aide-federation');
+  if (!nom || !federation || !categorie || !aide) return;
+  const adresse = {{ url_for('adherents.proposer_federation') | tojson }};
+  const libelles = {{ categories | tojson }};
+  let automatique = !federation.value && !categorie.value;
+  let minuterie = null;
+  let derniere = '';
+
+  function categorieDeLaFederation() {
+    const option = federation.selectedOptions[0];
+    if (option && option.dataset.categorie) categorie.value = option.dataset.categorie;
+  }
+
+  async function proposer() {
+    const texte = nom.value.trim();
+    if (!automatique || texte === derniere) return;
+    derniere = texte;
+    if (texte.length < 3) return;
+    try {
+      const reponse = await fetch(adresse + '?nom=' + encodeURIComponent(texte), { headers: { Accept: 'application/json' } });
+      const trouvee = reponse.ok ? await reponse.json() : {};
+      if (!automatique || nom.value.trim() !== texte) return;
+      if (trouvee.discipline) {
+        federation.value = trouvee.discipline;
+        categorieDeLaFederation();
+        aide.textContent = 'Proposée d\'après le nom : ' + trouvee.discipline
+          + (trouvee.federation ? ' (' + trouvee.federation + ')' : '')
+          + ', catégorie ' + trouvee.categorie + ' – ' + (libelles[trouvee.categorie] || trouvee.libelle_categorie || '')
+          + '. Modifiable si besoin.';
+      } else {
+        federation.value = '';
+        categorie.value = '';
+        aide.textContent = 'Aucune fédération CNOSF reconnue dans ce nom : choisissez la fédération, ou à défaut la catégorie.';
+      }
+    } catch (erreur) {
+      /* serveur injoignable : la saisie manuelle reste possible */
+    }
+  }
+
+  nom.addEventListener('input', () => { clearTimeout(minuterie); minuterie = setTimeout(proposer, 400); });
+  nom.addEventListener('change', proposer);
+  federation.addEventListener('change', () => {
+    automatique = false;
+    if (federation.value) {
+      categorieDeLaFederation();
+      aide.textContent = '';
+    } else {
+      categorie.value = '';
+      aide.textContent = 'Sans fédération CNOSF, choisissez la catégorie (1 à 5).';
+    }
+  });
+  categorie.addEventListener('change', () => { automatique = false; });
+  if (automatique && nom.value.trim()) proposer();
+})();
+</script>
 {% endif %}
 {% endblock %}

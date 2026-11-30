@@ -9,13 +9,14 @@ import time
 from pathlib import Path
 
 from flask import (
-    Blueprint, Response, abort, flash, g, redirect, render_template, request, url_for,
+    Blueprint, Response, abort, flash, g, jsonify, redirect, render_template, request, url_for,
 )
 
 from metier import booleen, entier
 from metier.adherents import (
     LIBELLES_CATEGORIES, MODES_REGLEMENT, ONGLET_SYNCHRO, a_relancer, mail_valide, lire_comites, lire_federations,
     modifications_non_exportees, nettoyer_mail, nettoyer_texte, normaliser_nom, nouvel_identifiant,
+    rapprocher_federation,
 )
 from metier.dates import horodatage, lire_date
 from metier.droits import est_visiteur, peut_gerer_adherents, peut_suivre_presence
@@ -116,6 +117,17 @@ def _valider_fiche(valeurs, comites, identifiant, federations):
     return erreurs
 
 
+def _deduire_federation(valeurs, federations):
+    """Ni fédération ni catégorie saisies : fédération CNOSF déduite du nom de l'organisme."""
+    if valeurs["federation"] or valeurs["categorie"] or not valeurs["nom"]:
+        return
+    trouvee = rapprocher_federation(valeurs["nom"], federations)
+    if trouvee:
+        valeurs["federation"] = trouvee["discipline"]
+        flash(f"Fédération déduite du nom de l'organisme : {trouvee['discipline']} "
+              f"(catégorie {trouvee['categorie']}). Modifiable dans la fiche du comité.", "info")
+
+
 def _lire_fiche(form):
     valeurs = {c: nettoyer_texte(form.get(c, "")) for c in CHAMPS_FICHE}
     valeurs["mail_president"] = nettoyer_mail(form.get("mail_president", ""))
@@ -146,6 +158,7 @@ def nouveau():
         valeurs = _lire_fiche(request.form)
         comites = lire_comites(st)
         federations = lire_federations(st)
+        _deduire_federation(valeurs, federations)
         erreurs = _valider_fiche(valeurs, comites, None, federations)
         if not erreurs:
             _completer_montant(valeurs, lire_projet(st))
@@ -168,6 +181,16 @@ def _completer_montant(valeurs, projet):
         valeurs["montant"] = projet.get("montant_cotisation", "")
 
 
+@bp.route("/proposer-federation")
+@onglet_requis("adherents")
+def proposer_federation():
+    """Fédération CNOSF la plus proche du nom saisi dans la fiche (JSON ; {} si aucune)."""
+    trouvee = rapprocher_federation(request.args.get("nom", ""), lire_federations(stockage()))
+    if not trouvee:
+        return jsonify({})
+    return jsonify({k: trouvee.get(k, "") for k in ("discipline", "federation", "categorie", "libelle_categorie")})
+
+
 @bp.route("/<identifiant>", methods=["GET", "POST"])
 @onglet_requis("adherents")
 def fiche(identifiant):
@@ -182,7 +205,9 @@ def fiche(identifiant):
     if request.method == "POST":
         _exiger_gestion()
         valeurs = _lire_fiche(request.form)
-        erreurs = _valider_fiche(valeurs, comites, identifiant, lire_federations(st))
+        federations = lire_federations(st)
+        _deduire_federation(valeurs, federations)
+        erreurs = _valider_fiche(valeurs, comites, identifiant, federations)
         if not erreurs:
             _completer_montant(valeurs, lire_projet(st))
             avant = dict(comite, actif="oui" if comite["_actif"] else "non")
