@@ -257,3 +257,15 @@ ol.etapes li { margin-bottom: 6px; }
 .bouton-lien { background: none; border: 0; padding: 0 4px; color: var(--bleu); text-decoration: underline; cursor: pointer; font-size: 13px; }
 td.mdp { white-space: nowrap; }
 .mdp-masque { font-family: Consolas, monospace; }
+
+/* Recherche, filtres et tri des tableaux (static/tableaux.js) */
+.barre-filtres { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; }
+.barre-filtres input[type=search] { flex: 1 1 280px; }
+.barre-filtres button { margin: 0; }
+table.triable tbody tr:nth-child(even) { background: none; }
+table.triable tbody tr.zebre { background: var(--gris-ligne); }
+th.triable { cursor: pointer; user-select: none; white-space: nowrap; }
+th.triable::after { content: " ⇅"; opacity: .55; font-size: .85em; }
+th.triable[aria-sort=ascending]::after { content: " ▲"; opacity: 1; }
+th.triable[aria-sort=descending]::after { content: " ▼"; opacity: 1; }
+th.triable:focus-visible { outline: 2px solid #fff; outline-offset: -3px; }

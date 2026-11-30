@@ -13,14 +13,30 @@
   <button type="submit">Remplacer le référentiel</button>
 </form>
 {% endif %}
+<form class="carte filtres barre-filtres" data-cible="section[data-section] table" role="search">
+  <input type="search" data-recherche placeholder="Rechercher une discipline ou une fédération…" aria-label="Rechercher une discipline ou une fédération">
+  <select data-filtre-section aria-label="Catégorie">
+    <option value="">Toutes les catégories</option>
+    {% for numero, libelle in categories.items() %}<option value="{{ numero }}">{{ numero }} – {{ libelle }}</option>{% endfor %}
+  </select>
+  <select data-colonne="2" aria-label="Adhésion au CDOS 78">
+    <option value="">Adhérents et non adhérents</option>
+    <option value="oui">Adhérents CDOS 78</option>
+    <option value="non">Non adhérents</option>
+  </select>
+  <button type="reset" class="secondaire">Effacer</button>
+  <span class="discret" data-compteur></span>
+</form>
+<p class="carte discret" data-aucun hidden>Aucune fédération ne correspond à ces critères.</p>
+<p class="discret">Cliquer sur un en-tête de colonne pour trier (une deuxième fois pour inverser l'ordre).</p>
 {% for numero, libelle in categories.items() %}
-<section class="carte">
+<section class="carte" data-section="{{ numero }}">
   <h2>{{ numero }} – {{ libelle }}</h2>
-  <table class="compact">
+  <table class="compact triable">
     <thead><tr><th>Discipline</th><th>Fédération</th><th>Adhérent CDOS 78</th></tr></thead>
     <tbody>{% for f in federations if f.categorie | int == numero %}
       <tr><td>{{ f.discipline }}</td><td>{% if f.site %}<a href="{{ f.site }}" target="_blank" rel="noopener">{{ f.federation }}</a>{% else %}{{ f.federation }}{% endif %}</td>
-        <td class="centre">{{ '✔' if f.discipline in utilisees }}</td></tr>
+        <td class="centre" data-valeur="{{ 'oui' if f.discipline in utilisees else 'non' }}" data-tri="{{ '1' if f.discipline in utilisees else '' }}">{{ '✔' if f.discipline in utilisees }}</td></tr>
     {% endfor %}</tbody>
   </table>
 </section>

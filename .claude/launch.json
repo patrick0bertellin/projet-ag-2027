@@ -8,6 +8,17 @@
         "app.py"
       ],
       "port": 5010
+    },
+    {
+      "name": "ag-2027-ct78-demo",
+      "runtimeExecutable": "/usr/bin/env",
+      "runtimeArgs": [
+        "STOCKAGE_MEMOIRE=1",
+        "PORT=5021",
+        "/Users/patrick/pythonProject/ag-2027-ct78/.venv/bin/python",
+        "/Users/patrick/pythonProject/ag-2027-ct78/app.py"
+      ],
+      "port": 5021
     }
   ]
 }

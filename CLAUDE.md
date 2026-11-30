@@ -26,6 +26,7 @@ Instructions permanentes pour Claude Code dans ce dépôt.
 - `version.txt` au format `aaaammjj-hhmm` en heure de Paris (Europe/Paris), régénéré à chaque livraison, affiché dans le bandeau.
 - En cas d'erreur de saisie dans un formulaire : réafficher la page avec les valeurs saisies et le message, ne pas rediriger en vidant les champs.
 - Dates affichées au format français (« lundi 15 février 2027 »).
+- Tableaux longs : recherche, filtres et tri côté navigateur avec `static/tableaux.js` (classe `triable` sur le `<table>`, formulaire `barre-filtres` avec `data-cible`, `data-recherche`, `data-colonne`, `data-filtre-section` ; mode d'emploi en tête du fichier). Exemple : `templates/referentiel.html`.
 
 ## Présentation
 - Chaque rubrique du bandeau a des sous-onglets (`nav.sous-onglets`, partials `_onglets_*.html`), comme l'application Éclats 2027.
